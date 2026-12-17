@@ -1,0 +1,580 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Go To Ann Arbor</title>
+  <link rel="icon" href="data:," />
+  <meta name="description" content="A 3D drive, ride, walk and fly around Ann Arbor, Michigan, built from its real streets, buildings, trees and hills. Remixed from Mr.doob's Slop New York." />
+  <!-- Lamp's building blocks for the page (LampAI, LampStore, LampNative), then three.js as Lamp ships it (Web/three) -->
+  <script src="lamp.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three-fork/three.webgpu.js",
+        "three/webgpu": "./three-fork/three.webgpu.js",
+        "three/tsl": "./three-fork/three.tsl.js",
+        "three/addons/": "./three/addons/"
+      }
+    }
+  </script>
+  <!-- Fetch the city modules in parallel before stylesheets; the module graph controls evaluation order. -->
+  <link rel="modulepreload" href="./js/city-geodata.js" />
+  <link rel="modulepreload" href="./js/terrain.js" />
+  <link rel="modulepreload" href="./js/city-config.js" />
+  <link rel="modulepreload" href="./js/tsl-materials.js" />
+  <link rel="modulepreload" href="./js/trees.js" />
+  <link rel="modulepreload" href="./js/tree-placements.js" />
+  <link rel="modulepreload" href="./js/tree-geodata.js" />
+  <link rel="preload" href="./js/tree-geodata.bin.gz" as="fetch" crossorigin />
+  <link rel="modulepreload" href="./js/vehicles.js" />
+  <link rel="modulepreload" href="./js/cars.js" />
+  <link rel="modulepreload" href="./js/bus.js" />
+  <link rel="modulepreload" href="./js/helicopter.js" />
+  <link rel="modulepreload" href="./js/vehicle-lights.js" />
+  <link rel="modulepreload" href="./js/vehicle-physics.js" />
+  <link rel="modulepreload" href="./js/pedestrians.js" />
+  <link rel="modulepreload" href="./js/lighting.js" />
+  <link rel="modulepreload" href="./js/city-grid.js" />
+  <link rel="modulepreload" href="./js/buildings.js" />
+  <link rel="modulepreload" href="./js/building-details.js" />
+  <link rel="modulepreload" href="./js/building-geodata.js" />
+  <link rel="preload" href="./js/building-geodata.bin.gz" as="fetch" crossorigin />
+  <link rel="modulepreload" href="./js/building-footprints.js" />
+  <link rel="modulepreload" href="./js/building-collision.js" />
+  <link rel="modulepreload" href="./js/landmarks.js" />
+  <link rel="modulepreload" href="./js/landmark-discovery.js" />
+  <link rel="modulepreload" href="./js/street-details.js" />
+  <link rel="modulepreload" href="./js/street-props.js" />
+  <link rel="modulepreload" href="./js/road-network.js" />
+  <link rel="modulepreload" href="./js/road-paint.js" />
+  <link rel="modulepreload" href="./js/traffic.js" />
+  <link rel="modulepreload" href="./js/pedestrian-system.js" />
+  <link rel="modulepreload" href="./js/pedestrian-routes.js" />
+  <link rel="modulepreload" href="./js/controllers.js" />
+  <link rel="modulepreload" href="./js/touch-controls.js" />
+  <link rel="modulepreload" href="./js/gamepad-controls.js" />
+  <link rel="modulepreload" href="./js/cameras.js" />
+  <link rel="modulepreload" href="./js/city-map.js" />
+  <link rel="modulepreload" href="./js/scene-culling.js" />
+  <link rel="modulepreload" href="./js/post-processing.js" />
+  <link rel="modulepreload" href="./js/audio-synthesis.js" />
+  <link rel="modulepreload" href="./js/audio-events.js" />
+  <link rel="modulepreload" href="./js/audio-sources.js" />
+  <link rel="modulepreload" href="./js/audio-acoustics.js" />
+  <link rel="modulepreload" href="./js/audio-system.js" />
+  <link rel="modulepreload" href="./js/main.js" />
+  <script>
+    // A script or the city's data that didn't come, or a browser too old for them, stops the game before its code
+    // runs (main.js says it has): the loading screen says so rather than sweeping on
+    (() => {
+      const failed = (e) => {
+        if (window.cityCodeLoaded) return;
+        if (e.type === 'error' && e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+        console.error(e.error || e.reason || e.message || e);
+        const status = document.getElementById('loading-status');
+        if (status) status.textContent = 'The city couldn\'t load. Close Go To Ann Arbor and open it again.';
+        const track = document.querySelector('#loading-overlay .loader-track');
+        if (track) track.style.visibility = 'hidden';
+      };
+      addEventListener('error', failed, true);
+      addEventListener('unhandledrejection', failed);
+    })();
+  </script>
+  <script type="module" src="./js/main.js"></script>
+  <link rel="stylesheet" href="./css/style.css?v=20261031-titlebar" />
+</head>
+<body>
+  <!-- Icon sprite (24 × 24 stroke icons, drawn in currentColor) -->
+  <svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-jump" viewBox="0 0 24 24"><circle cx="12" cy="4.2" r="2"/><path d="M12 7.6v6M12 9.4 8 7.4M12 9.4l4-2M12 13.6l-3.2 3M12 13.6l3.2 3M5.5 21h13"/></symbol>
+      <symbol id="i-handbrake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.4"/><path d="M10 15.3V8.7h2.4a2 2 0 0 1 0 4H10"/><path d="M4.4 6.2a9.6 9.6 0 0 0 0 11.6M19.6 6.2a9.6 9.6 0 0 1 0 11.6"/></symbol>
+      <symbol id="i-ascend" viewBox="0 0 24 24"><path d="M6 12.5 12 6.5l6 6M6 18.5l6-6 6 6"/></symbol>
+      <symbol id="i-descend" viewBox="0 0 24 24"><path d="M6 5.5l6 6 6-6M6 11.5l6 6 6-6"/></symbol>
+      <symbol id="i-get-in" viewBox="0 0 24 24"><path d="M14 3.5h4.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M3.5 12h11M10.5 8l4 4-4 4"/></symbol>
+      <symbol id="i-get-out" viewBox="0 0 24 24"><path d="M10 3.5H5.5A1.5 1.5 0 0 0 4 5v14a1.5 1.5 0 0 0 1.5 1.5H10"/><path d="M9.5 12h11M16.5 8l4 4-4 4"/></symbol>
+      <symbol id="i-jump-out" viewBox="0 0 24 24"><path d="M3.5 9.5h8a2 2 0 0 1 2 2v5.5"/><path d="M4.5 13.5h3.5"/><circle cx="18.2" cy="4.5" r="1.8"/><path d="M17.6 7.6l-1.2 4.6M16.4 12.2l-2.6 2.6M16.4 12.2l2.8 2M17.4 9.2l2.8-1M17.4 9.2l-2.6-1.6M3 20.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0"/></symbol>
+      <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.4" r="2"/><path d="M12.3 8.2 10.8 13.8M10.8 13.8 9.2 17.2 7.2 20.5M10.8 13.8l2.4 3 1.6 3.8M12.3 8.6 9.6 10.2l-.8 2.6M12.3 8.6l2.1 2.4 2.4.8"/></symbol>
+      <symbol id="i-car" viewBox="0 0 24 24"><path d="m5.2 10.5 1.4-4.1A2.2 2.2 0 0 1 8.7 4.8h6.6a2.2 2.2 0 0 1 2.1 1.6l1.4 4.1"/><rect x="3" y="10.5" width="18" height="6.5" rx="2"/><path d="M6 17v2.6M18 17v2.6M6.6 13.8h1.6M15.8 13.8h1.6"/></symbol>
+      <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.6"/><circle cx="18.5" cy="16.5" r="3.6"/><path d="M5.5 16.5 9.3 9.6h6.3M11.6 16.5 9.3 9.6M11.6 16.5l4-6.9M5.5 16.5h6.1M15.6 9.6l2.9 6.9M15.6 9.6 14.8 7h2.4M8 8.4h2.8"/></symbol>
+      <symbol id="i-heli" viewBox="0 0 24 24"><path d="M3.5 4h15M11 4v3.2"/><path d="M6 12.2a5 5 0 0 1 5-5h1.6a4.4 4.4 0 0 1 4.4 4.4V15H8.8A2.8 2.8 0 0 1 6 12.2z"/><path d="M17 11h4.2M21.2 8.8v4.4M7 19h10.5M9.5 15v4M15 15v4"/></symbol>
+      <symbol id="i-kayak" viewBox="0 0 24 24"><path d="M2.5 15.5c3 1.6 6.2 2.2 9.5 2.2s6.5-.6 9.5-2.2c-3-1.4-6.2-2-9.5-2s-6.5.6-9.5 2z"/><path d="M5 5.5 19 20M4 4.5l2.2.4.4 2.2M20 21l-2.2-.4-.4-2.2"/></symbol>
+      <symbol id="i-golden" viewBox="0 0 24 24"><path d="M3 17.5h18M7 17.5a5 5 0 0 1 10 0M12 5v3M5.6 9.6l2 1.6M18.4 9.6l-2 1.6M7.5 21h9"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/></symbol>
+      <symbol id="i-twilight" viewBox="0 0 24 24"><path d="M3 15.5h18M7.5 19h9M8 15.5a4 4 0 0 1 8 0M17.5 4v3.2M15.9 5.6h3.2M7 7.4v1.8M6.1 8.3h1.8"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.2s-6.6-5.7-6.6-11.2a6.6 6.6 0 0 1 13.2 0c0 5.5-6.6 11.2-6.6 11.2z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6 9 4.5zM9 4.5v13M15 6.6v13"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2M6.6 6.6A15.6 15.6 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3.1-.4 4.4-1.1M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="m11 4-5 4H3v8h3l5 4V4ZM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="m11 4-5 4H3v8h3l5 4V4ZM16 9l6 6M22 9l-6 6"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m7 9.5 5 5 5-5"/></symbol>
+      <symbol id="i-earbuds" viewBox="0 0 24 24"><path d="M7 4.5a3 3 0 0 1 3 3v1.5a2 2 0 0 1-2 2v8M17 4.5a3 3 0 0 0-3 3v1.5a2 2 0 0 0 2 2v8"/><circle cx="7.2" cy="7.5" r="2.4"/><circle cx="16.8" cy="7.5" r="2.4"/></symbol>
+      <symbol id="i-radio" viewBox="0 0 24 24"><path d="M4 9h16v11H4zM6 9l12-5"/><circle cx="9" cy="14.5" r="2.5"/><path d="M14 13h4M14 16h4"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.5 6.5 9 12l5.5 5.5"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2.8" y="6.5" width="12.4" height="11" rx="2.4"/><path d="m15.2 10.4 6-3.4v10l-6-3.4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><path d="M12 2.5v3.1M12 18.4v3.1M2.5 12h3.1M18.4 12h3.1"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m20 20-4.6-4.6"/></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 16.5a8.5 8.5 0 1 1 17 0"/><path d="M12 16.5l4.2-5.2"/><circle cx="12" cy="16.5" r="1.4"/><path d="M6.4 11.2l1 .8M12 7.5v1.3M17.6 11.2l-1 .8"/></symbol>
+      <symbol id="i-horn" viewBox="0 0 24 24"><circle cx="9.5" cy="12" r="6.5"/><circle cx="9.5" cy="12" r="1.8"/><path d="M3 12h4.7M11.3 12H16M9.5 13.8v4.7"/><path d="M18.6 8.6a5 5 0 0 1 0 6.8M21 6.4a8.2 8.2 0 0 1 0 11.2"/></symbol>
+      <symbol id="i-tow" viewBox="0 0 24 24"><path d="M2.5 8h11v7h-11zM13.5 13.5h8M21.5 11.5v4"/><circle cx="8" cy="17" r="2.2"/></symbol>
+      <symbol id="i-siren" viewBox="0 0 24 24"><path d="M7 17v-5a5 5 0 0 1 10 0v5"/><path d="M5 17h14v3H5z"/><path d="M12 2.5v2.2M4.2 5.7l1.6 1.6M19.8 5.7l-1.6 1.6M2.5 12h1.8M19.7 12h1.8"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></symbol>
+      <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4.4" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Loading Screen -->
+  <div id="loading-overlay" role="status" aria-live="polite">
+    <div class="loader">
+      <img class="mta-bullet app-logo loader-bullet" src="img/app-icon.png" alt="" aria-hidden="true">
+      <div class="loader-title">Go To Ann Arbor</div>
+      <div class="loader-track is-indeterminate" aria-hidden="true"><span id="loading-progress" class="loader-fill"></span></div>
+      <div id="loading-status">Loading city code and data...</div>
+    </div>
+  </div>
+
+  <!-- 3D WebGPU Viewport Container -->
+  <main id="canvas-container" aria-label="3D Interactive Go To Ann Arbor Viewport"></main>
+
+  <!-- Top-Left: where the player is (the neighbourhood or place, and the street-name signs) -->
+  <header class="hud hud-top-left">
+    <div id="hud-location" class="location" aria-live="off"></div>
+  </header>
+
+  <!-- Top-Right Toolbar: Time of Day, Teleport, Map & Clean View -->
+  <div class="hud hud-top-right">
+    <div id="hud-toolbar" class="panel toolbar">
+      <div class="time-switch" role="group" aria-label="Atmosphere &amp; time of day">
+        <button id="time-now" class="time-btn active" data-time="now" type="button" title="Now in Ann Arbor">
+          <svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg><span class="seg-label">Now</span>
+        </button>
+        <button id="time-golden" class="time-btn" data-time="golden" type="button" title="Golden Hour">
+          <svg class="icon" aria-hidden="true"><use href="#i-golden"/></svg><span class="seg-label">Golden Hour</span>
+        </button>
+        <button id="time-midday" class="time-btn" data-time="midday" type="button" title="Sunny Midday">
+          <svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span class="seg-label">Midday</span>
+        </button>
+        <button id="time-twilight" class="time-btn" data-time="twilight" type="button" title="Blue Hour">
+          <svg class="icon" aria-hidden="true"><use href="#i-twilight"/></svg><span class="seg-label">Blue Hour</span>
+        </button>
+        <button id="time-midnight" class="time-btn" data-time="midnight" type="button" title="Night 23:00">
+          <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="seg-label">Night</span>
+        </button>
+      </div>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button id="btn-teleport" class="tool-btn" type="button" popovertarget="teleport-popover" title="Teleport the active player">
+        <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span class="tool-label">Teleport</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button id="btn-open-map" class="tool-btn" type="button" title="Full Ann Arbor street map [M]">
+        <svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span class="tool-label">Map</span><kbd data-key="KeyM" data-pad="MENU">M</kbd>
+      </button>
+      <button id="race-toggle" class="tool-btn" type="button" title="Checkpoint Racing" aria-controls="race-panel">
+        <span aria-hidden="true">&#9873;</span>
+        <span class="tool-label">Race</span>
+      </button>
+      <button id="gps-toggle" class="tool-btn" type="button" title="GPS Navigation" aria-controls="gps-panel">
+        <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+        <span class="tool-label">GPS</span>
+      </button>
+      <button id="landmark-toggle" class="tool-btn" type="button" title="Landmark discovery" aria-label="Landmark discovery" aria-controls="landmark-panel">
+        <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span class="tool-label">Landmarks</span>
+      </button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button id="btn-record" class="tool-btn icon-only" type="button" title="Record a video" aria-label="Record a video" aria-pressed="false">
+        <svg class="icon" aria-hidden="true"><use href="#i-record"/></svg><span class="rec-time" hidden></span>
+      </button>
+      <button id="btn-sound" class="tool-btn icon-only" type="button" title="Mute sound [N]" aria-label="Mute sound" aria-pressed="true">
+        <svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>
+      </button>
+      <button id="btn-quality" class="tool-btn icon-only" type="button" popovertarget="quality-popover" title="Quality" aria-label="Quality" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>
+      </button>
+      <button id="btn-reset" class="tool-btn icon-only" type="button" popovertarget="reset-popover" title="Reset game" aria-label="Reset game">
+        <svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>
+      </button>
+      <button id="btn-toggle-hud" class="tool-btn icon-only" type="button" title="Clean view: hide the HUD [H]" aria-label="Hide HUD" aria-pressed="false">
+        <svg class="icon icon-hide" aria-hidden="true"><use href="#i-eye"/></svg><svg class="icon icon-show" aria-hidden="true"><use href="#i-eye-off"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Landmark discovery -->
+  <section id="landmark-panel" class="panel landmark-panel" aria-label="Landmark discovery">
+    <div class="landmark-panel-header">
+      <h2>Landmark Discovery</h2>
+      <button id="landmark-close" class="icon-btn" type="button" aria-label="Close landmark discovery">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+
+    <div class="landmark-summary">
+      <span>Landmarks discovered</span>
+      <span id="landmark-counter">0 / 0</span>
+    </div>
+
+    <div class="landmark-progress-track" aria-hidden="true">
+      <div id="landmark-progress"></div>
+    </div>
+
+    <div id="landmark-list" class="landmark-list"></div>
+  </section>
+
+  <div id="landmark-notification" class="panel landmark-notification" role="status" aria-live="polite"></div>
+
+  <!-- GPS Navigation -->
+  <section id="gps-panel" class="panel" aria-label="GPS Navigation">
+    <div class="gps-header">
+      <h2>GPS Navigation</h2>
+      <button id="gps-close" class="icon-btn" type="button" aria-label="Close GPS">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+
+    <label for="gps-destination">Destination</label>
+    <select id="gps-destination"></select>
+
+    <div class="gps-actions">
+      <button id="gps-start" type="button">Start Navigation</button>
+      <button id="gps-cancel" type="button">Cancel</button>
+    </div>
+
+    <div class="gps-information">
+      <span>Remaining distance</span>
+      <strong id="gps-distance">--</strong>
+    </div>
+
+    <div id="gps-status" role="status" aria-live="polite">
+      Select a destination to begin.
+    </div>
+  </section>
+
+  <!-- Checkpoint Racing -->
+  <section id="race-panel" class="panel" aria-label="Checkpoint Racing">
+    <div class="race-header">
+      <h2>Checkpoint Racing</h2>
+      <button id="race-close" class="icon-btn" type="button" aria-label="Close racing panel">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+
+    <label for="race-course">Select a course</label>
+    <select id="race-course"></select>
+
+    <div class="race-actions">
+      <button id="race-start" type="button">Start Race</button>
+      <button id="race-restart" type="button">Restart</button>
+      <button id="race-cancel" type="button">Cancel</button>
+    </div>
+
+    <div class="race-statistics">
+      <div>
+        <span>Race time</span>
+        <strong id="race-timer">0:00.00</strong>
+      </div>
+      <div>
+        <span>Personal best</span>
+        <strong id="race-best">--</strong>
+      </div>
+      <div>
+        <span>Checkpoints</span>
+        <strong id="race-progress">0 / 0</strong>
+      </div>
+      <div>
+        <span>Distance</span>
+        <strong id="race-distance">--</strong>
+      </div>
+    </div>
+
+    <div class="race-next">
+      <span>Next checkpoint</span>
+      <strong id="race-target">--</strong>
+    </div>
+
+    <div id="race-status" role="status" aria-live="polite">
+      Select a course to begin.
+    </div>
+  </section>
+
+  <div id="race-hud" class="panel"></div>
+
+  <!-- Reset: everything back where a first play starts -->
+  <div id="reset-popover" class="popover" popover data-side="below" data-anchor="hud-toolbar" aria-label="Reset game">
+    <div class="pop-title">Start over?</div>
+    <button id="reset-confirm" class="pop-item" type="button"><span class="pop-name">Reset game</span><span class="pop-sub">Your car, bike, kayak and helicopter go back to the start</span></button>
+  </div>
+
+  <!-- Quality: the city this computer is given (device-tier.js), chosen here over the automatic choice; on a reload -->
+  <div id="quality-popover" class="popover" popover data-side="below" data-anchor="hud-toolbar" aria-label="Quality">
+    <div class="pop-title">Quality</div>
+    <button class="pop-item tp-btn" data-quality="auto" type="button" aria-pressed="false"><span class="pop-name">Automatic</span><span class="pop-sub">Chosen for this computer</span></button>
+    <button class="pop-item tp-btn" data-quality="full" type="button" aria-pressed="false"><span class="pop-name">Full</span><span class="pop-sub">The whole look, the city built farthest out</span></button>
+    <button class="pop-item tp-btn" data-quality="lighter" type="button" aria-pressed="false"><span class="pop-name">Lighter</span><span class="pop-sub">No sun shadows or glow, fewer cars, a nearer city</span></button>
+  </div>
+
+  <!-- Teleport Destinations (native popover: light-dismiss & Esc) -->
+  <div id="teleport-popover" class="popover" popover data-side="below" data-anchor="hud-toolbar" aria-label="Teleport the active player">
+    <div class="pop-title">Downtown</div>
+    <button id="tp-mainst" class="pop-item tp-btn" data-teleport="mainst" type="button"><span class="pop-name">Main Street</span><span class="pop-sub">Downtown · Liberty St</span></button>
+    <button id="tp-graffiti" class="pop-item tp-btn" data-teleport="graffiti" type="button"><span class="pop-name">Graffiti Alley</span><span class="pop-sub">E Liberty St · Downtown</span></button>
+    <button id="tp-nickels" class="pop-item tp-btn" data-teleport="nickels" type="button"><span class="pop-name">Nickels Arcade</span><span class="pop-sub">State St · Downtown</span></button>
+    <button id="tp-atomic" class="pop-item tp-btn" data-teleport="atomic" type="button"><span class="pop-name">Atomic Object</span><span class="pop-sub">Ashley St · Downtown</span></button>
+    <button id="tp-library" class="pop-item tp-btn" data-teleport="library" type="button"><span class="pop-name">Downtown Library</span><span class="pop-sub">S Fifth Ave · Downtown</span></button>
+    <button id="tp-towerplaza" class="pop-item tp-btn" data-teleport="towerplaza" type="button"><span class="pop-name">Tower Plaza</span><span class="pop-sub">E William St · Downtown</span></button>
+    <button id="tp-kerrytown" class="pop-item tp-btn" data-teleport="kerrytown" type="button"><span class="pop-name">Kerrytown</span><span class="pop-sub">N Fifth Ave · Farmers Market</span></button>
+    <button id="tp-market" class="pop-item tp-btn" data-teleport="market" type="button"><span class="pop-name">Farmers Market</span><span class="pop-sub">Detroit St · Kerrytown</span></button>
+    <div class="pop-title">Central Campus</div>
+    <button id="tp-diag" class="pop-item tp-btn" data-teleport="diag" type="button"><span class="pop-name">The Diag</span><span class="pop-sub">Central Campus</span></button>
+    <button id="tp-burton" class="pop-item tp-btn" data-teleport="burton" type="button"><span class="pop-name">Burton Memorial Tower</span><span class="pop-sub">N University Ave · Central Campus</span></button>
+    <button id="tp-hill" class="pop-item tp-btn" data-teleport="hill" type="button"><span class="pop-name">Hill Auditorium</span><span class="pop-sub">N University Ave · Central Campus</span></button>
+    <button id="tp-union" class="pop-item tp-btn" data-teleport="union" type="button"><span class="pop-name">Michigan Union</span><span class="pop-sub">S State St · Central Campus</span></button>
+    <button id="tp-league" class="pop-item tp-btn" data-teleport="league" type="button"><span class="pop-name">Michigan League</span><span class="pop-sub">N University Ave · Central Campus</span></button>
+    <button id="tp-rackham" class="pop-item tp-btn" data-teleport="rackham" type="button"><span class="pop-name">Rackham Building</span><span class="pop-sub">E Washington St · Central Campus</span></button>
+    <button id="tp-umma" class="pop-item tp-btn" data-teleport="umma" type="button"><span class="pop-name">Museum of Art</span><span class="pop-sub">S State St · UMMA</span></button>
+    <div class="pop-title">Athletic Campus</div>
+    <button id="tp-stadium" class="pop-item tp-btn" data-teleport="stadium" type="button"><span class="pop-name">Michigan Stadium</span><span class="pop-sub">S Main St · The Big House</span></button>
+    <button id="tp-crisler" class="pop-item tp-btn" data-teleport="crisler" type="button"><span class="pop-name">Crisler Center</span><span class="pop-sub">E Stadium Blvd · Athletic Campus</span></button>
+    <button id="tp-yost" class="pop-item tp-btn" data-teleport="yost" type="button"><span class="pop-name">Yost Ice Arena</span><span class="pop-sub">E Stadium Blvd · Athletic Campus</span></button>
+    <div class="pop-title">Parks & River</div>
+    <button id="tp-arb" class="pop-item tp-btn" data-teleport="arb" type="button"><span class="pop-name">Nichols Arboretum</span><span class="pop-sub">Geddes Ave · Huron River</span></button>
+    <button id="tp-gallup" class="pop-item tp-btn" data-teleport="gallup" type="button"><span class="pop-name">Gallup Park</span><span class="pop-sub">Canoe livery · Fuller Rd</span></button>
+    <button id="tp-cascades" class="pop-item tp-btn" data-teleport="cascades" type="button"><span class="pop-name">Argo Cascades</span><span class="pop-sub">Huron River · Argo Dam</span></button>
+    <button id="tp-b2b" class="pop-item tp-btn" data-teleport="b2b" type="button"><span class="pop-name">Border to Border Trail</span><span class="pop-sub">By bike · Gallup Park</span></button>
+    <button id="tp-b2bargo" class="pop-item tp-btn" data-teleport="b2bargo" type="button"><span class="pop-name">B2B Trail at Argo</span><span class="pop-sub">By bike · Argo Pond</span></button>
+    <button id="tp-skatepark" class="pop-item tp-btn" data-teleport="skatepark" type="button"><span class="pop-name">Skatepark</span><span class="pop-sub">Veterans Memorial Park</span></button>
+    <button id="tp-westparkdiamond" class="pop-item tp-btn" data-teleport="westparkdiamond" type="button"><span class="pop-name">West Park Ball Field</span><span class="pop-sub">Seventh St</span></button>
+    <button id="tp-bandshell" class="pop-item tp-btn" data-teleport="bandshell" type="button"><span class="pop-name">West Park Band Shell</span><span class="pop-sub">West Park · Old West Side</span></button>
+    <button id="tp-vets" class="pop-item tp-btn" data-teleport="vets" type="button"><span class="pop-name">Veterans Memorial Park</span><span class="pop-sub">Jackson Ave · West side</span></button>
+    <button id="tp-buhr" class="pop-item tp-btn" data-teleport="buhr" type="button"><span class="pop-name">Buhr Park</span><span class="pop-sub">Packard St · Southeast</span></button>
+    <button id="tp-countyfarm" class="pop-item tp-btn" data-teleport="countyfarm" type="button"><span class="pop-name">County Farm Park</span><span class="pop-sub">Platt Rd · Southeast</span></button>
+    <button id="tp-leslie" class="pop-item tp-btn" data-teleport="leslie" type="button"><span class="pop-name">Leslie Park</span><span class="pop-sub">Traver Rd · North side</span></button>
+    <div class="pop-title">Golf</div>
+    <button id="tp-golf-huron-hills-golf-course" class="pop-item tp-btn" data-teleport="golf-huron-hills-golf-course" type="button"><span class="pop-name">Huron Hills</span><span class="pop-sub">E Huron River Dr · 18 holes</span></button>
+    <button id="tp-golf-leslie-park-golf-course" class="pop-item tp-btn" data-teleport="golf-leslie-park-golf-course" type="button"><span class="pop-name">Leslie Park</span><span class="pop-sub">Traver Rd · 18 holes</span></button>
+    <button id="tp-golf-university-of-michigan-golf-course" class="pop-item tp-btn" data-teleport="golf-university-of-michigan-golf-course" type="button"><span class="pop-name">U-M Golf Course</span><span class="pop-sub">S Main St · 18 holes</span></button>
+    <button id="tp-golf-georgetown-country-club" class="pop-item tp-btn" data-teleport="golf-georgetown-country-club" type="button"><span class="pop-name">Georgetown Country Club</span><span class="pop-sub">Southeast · 9 holes</span></button>
+    <div class="pop-title">Around Town</div>
+    <button id="tp-amtrak" class="pop-item tp-btn" data-teleport="amtrak" type="button"><span class="pop-name">Amtrak Station</span><span class="pop-sub">Depot St · Lower Town</span></button>
+    <button id="tp-gandy" class="pop-item tp-btn" data-teleport="gandy" type="button"><span class="pop-name">The Gandy Dancer</span><span class="pop-sub">Depot St · Old Michigan Central depot</span></button>
+    <button id="tp-huron" class="pop-item tp-btn" data-teleport="huron" type="button"><span class="pop-name">Huron High School</span><span class="pop-sub">Fuller Rd · Northeast side</span></button>
+    <button id="tp-pioneer" class="pop-item tp-btn" data-teleport="pioneer" type="button"><span class="pop-name">Pioneer High</span><span class="pop-sub">S Main St · By the Big House</span></button>
+    <button id="tp-skyline" class="pop-item tp-btn" data-teleport="skyline" type="button"><span class="pop-name">Skyline High</span><span class="pop-sub">Skyline High School Rd · Northwest</span></button>
+    <button id="tp-briarwood" class="pop-item tp-btn" data-teleport="briarwood" type="button"><span class="pop-name">Briarwood Mall</span><span class="pop-sub">Eisenhower Pkwy · South side</span></button>
+    <button id="tp-arborhills" class="pop-item tp-btn" data-teleport="arborhills" type="button"><span class="pop-name">Arbor Hills</span><span class="pop-sub">Washtenaw Ave · East side</span></button>
+    <button id="tp-airport" class="pop-item tp-btn" data-teleport="airport" type="button"><span class="pop-name">Ann Arbor Airport</span><span class="pop-sub">S State St · Helicopters</span></button>
+  </div>
+
+  <!-- Bottom-Left: Live GPS Radar Minimap -->
+  <div class="hud hud-bottom-left">
+    <aside id="minimap-card" class="panel radar" aria-label="Live Ann Arbor Street Radar Minimap" title="Open the full Ann Arbor street map [M]">
+      <canvas id="minimap-canvas"></canvas>
+      <span class="radar-north" aria-hidden="true">N</span>
+      <kbd class="radar-key" data-key="KeyM" data-pad="MENU">M</kbd>
+    </aside>
+  </div>
+
+  <!-- Bottom-Center: Third-Person Mode Switcher & Controls Guide -->
+  <footer class="hud hud-bottom-center">
+    <div id="hud-controls-hint" class="controls-hint"></div>
+    <nav id="mode-switch" class="panel mode-switch" aria-label="Third-Person Navigation Mode">
+      <span class="mode-indicator" aria-hidden="true"></span>
+      <kbd class="pad-only" data-pad="LB" aria-hidden="true"></kbd>
+      <button id="mode-person" class="mode-btn" data-mode="person" type="button" title="Person [1]">
+        <svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg><span class="mode-label">Walk</span><kbd data-key="Digit1">1</kbd>
+      </button>
+      <button id="mode-car" class="mode-btn active" data-mode="car" type="button" title="Car [2]">
+        <svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span class="mode-label">Drive</span><kbd data-key="Digit2">2</kbd>
+      </button>
+      <button id="mode-cyclist" class="mode-btn" data-mode="cyclist" type="button" title="Cyclist [3]">
+        <svg class="icon" aria-hidden="true"><use href="#i-bike"/></svg><span class="mode-label">Cycle</span><kbd data-key="Digit3">3</kbd>
+      </button>
+      <button id="mode-helicopter" class="mode-btn" data-mode="helicopter" type="button" title="Helicopter [4]">
+        <svg class="icon" aria-hidden="true"><use href="#i-heli"/></svg><span class="mode-label">Fly</span><kbd data-key="Digit4">4</kbd>
+      </button>
+      <button id="mode-kayak" class="mode-btn" data-mode="kayak" type="button" title="Kayak [5]">
+        <svg class="icon" aria-hidden="true"><use href="#i-kayak"/></svg><span class="mode-label">Paddle</span><kbd data-key="Digit5">5</kbd>
+      </button>
+      <kbd class="pad-only" data-pad="RB" aria-hidden="true"></kbd>
+    </nav>
+    <!-- On a touch screen: one bar of three choosers (how you travel, the view, the music), each opening its list -->
+    <nav id="compact-bar" class="panel compact-bar" aria-label="Travel, view and music">
+      <button id="cb-mode" class="compact-btn" type="button" popovertarget="mode-popover" aria-label="Travel by">
+        <svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg>
+      </button>
+      <button id="cb-camera" class="compact-btn" type="button" popovertarget="camera-popover" aria-label="View">
+        <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg><span id="cb-camera-name">Chase</span>
+      </button>
+      <button id="cb-radio" class="compact-btn" type="button" popovertarget="radio-popover" aria-label="Music" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span id="cb-radio-name">Off</span>
+      </button>
+    </nav>
+  </footer>
+
+  <!-- Bottom-Right: Speed Cluster & Camera Switcher -->
+  <div class="hud hud-bottom-right">
+    <section id="hud-cluster" class="panel cluster" aria-label="Vehicle telemetry and camera">
+      <div class="gauge">
+        <div class="gauge-top">
+          <span id="hud-active-mode" class="gauge-label">Car</span>
+          <span class="gauge-alt"><span class="gauge-alt-label">Alt</span> <span id="hud-altitude">0</span> ft</span>
+        </div>
+        <div class="gauge-speed"><span id="hud-speed">0</span><span class="gauge-unit">mph</span><span id="hud-limit" class="limit-sign" hidden aria-label="Speed limit"><span class="limit-words">Speed<br>Limit</span><span id="hud-limit-mph">25</span></span></div>
+        <div class="gauge-meter" aria-hidden="true"><span id="hud-speed-meter"></span></div>
+        <div id="hud-nos" class="gauge-nos" hidden aria-label="Nitrous left"><span class="gauge-nos-label">NOS <kbd data-key="ShiftLeft" data-pad="RSTICK">Shift</kbd></span><span class="gauge-nos-bottle"><span id="hud-nos-fill"></span></span></div>
+      </div>
+      <div id="camera-switch" class="camera-switch">
+        <button id="cam-prev" class="icon-btn" type="button" title="Previous camera" aria-label="Previous camera">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+        </button>
+        <button id="cam-menu-btn" class="camera-current" type="button" popovertarget="camera-popover" title="All cameras [V cycles]">
+          <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg><span id="hud-active-camera">3rd-Person Chase</span><kbd data-key="KeyV" data-pad="Y">V</kbd>
+        </button>
+        <button id="cam-next" class="icon-btn" type="button" title="Next camera [V]" aria-label="Next camera">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+      </div>
+      <div id="car-radio" class="camera-switch car-radio" hidden>
+        <button id="radio-prev" class="icon-btn" type="button" title="Previous station" aria-label="Previous station">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+        </button>
+        <button id="radio-current" class="camera-current radio-current" type="button" title="Next station [R]">
+          <svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg>
+          <span class="radio-text"><span id="radio-station">Radio off</span><span id="radio-now">Ann Arbor stations</span></span>
+          <kbd data-key="KeyR" data-pad="RIGHT">R</kbd>
+        </button>
+        <button id="radio-next" class="icon-btn" type="button" title="Next station [R]" aria-label="Next station">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Touch input stays available in clean view; the map temporarily suspends it. -->
+  <section id="touch-controls" aria-label="Touch controls" hidden>
+    <div class="touch-movement">
+      <div id="touch-stick" role="group" aria-label="Movement joystick: drag up or down to move, left or right to turn">
+        <span class="touch-stick-axis" aria-hidden="true"></span>
+        <span id="touch-stick-knob" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="touch-actions" role="group" aria-label="Hold to perform an action">
+      <button class="touch-action" data-touch-action="up" type="button" aria-label="Jump" aria-pressed="false" hidden>
+        <svg class="icon" data-touch-icon="up" aria-hidden="true"><use href="#i-jump"/></svg>
+      </button>
+      <button class="touch-action" data-touch-action="down" type="button" aria-label="Descend" aria-pressed="false" hidden>
+        <svg class="icon" data-touch-icon="down" aria-hidden="true"><use href="#i-descend"/></svg>
+      </button>
+      <button class="touch-action" data-touch-tap="horn" type="button" aria-label="Horn" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-horn"/></svg>
+      </button>
+      <button class="touch-action" data-touch-tap="siren" type="button" aria-label="Siren" aria-pressed="false" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-siren"/></svg>
+      </button>
+      <button class="touch-action" data-touch-tap="tow" type="button" aria-label="Unhitch trailer" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-tow"/></svg>
+      </button>
+      <button class="touch-action" data-touch-tap="getinout" type="button" aria-label="Get in" hidden>
+        <svg class="icon" data-touch-icon="getinout" aria-hidden="true"><use href="#i-get-in"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Touch screens: how to travel, and the radio's stations (filled by radio.js) -->
+  <div id="mode-popover" class="popover" popover data-side="above" aria-label="Travel by">
+    <div class="pop-title">Travel by</div>
+    <button class="pop-item pop-mode" data-mode="person" type="button"><svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg><span class="pop-name">Walk</span></button>
+    <button class="pop-item pop-mode" data-mode="car" type="button"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg><span class="pop-name">Drive</span></button>
+    <button class="pop-item pop-mode" data-mode="cyclist" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bike"/></svg><span class="pop-name">Cycle</span></button>
+    <button class="pop-item pop-mode" data-mode="helicopter" type="button"><svg class="icon" aria-hidden="true"><use href="#i-heli"/></svg><span class="pop-name">Fly</span></button>
+    <button class="pop-item pop-mode" data-mode="kayak" type="button"><svg class="icon" aria-hidden="true"><use href="#i-kayak"/></svg><span class="pop-name">Paddle</span></button>
+  </div>
+  <div id="radio-popover" class="popover" popover data-side="above" aria-label="Radio stations"></div>
+
+  <!-- All Cameras: 3 Follow Cameras + 7 Ann Arbor Vantage Cameras + Auto-Director Drone -->
+  <div id="camera-popover" class="popover" popover data-side="above" data-anchor="hud-cluster" data-align="hud-cluster" aria-label="Multiple Camera Angles">
+    <div class="pop-title">Follow</div>
+    <button id="cam-chase" class="pop-item cam-btn active" data-camera="chase" type="button"><span class="pop-name">3rd-Person Chase</span><kbd data-key="Digit6">6</kbd></button>
+    <button id="cam-action" class="pop-item cam-btn" data-camera="action" type="button"><span class="pop-name">Low-Angle Action</span><kbd data-key="Digit7">7</kbd></button>
+    <button id="cam-pov" class="pop-item cam-btn" data-camera="pov" type="button"><span class="pop-name">First-Person / Cockpit</span><kbd data-key="Digit8">8</kbd></button>
+    <div class="pop-title">Scenic</div>
+    <button id="cam-diag" class="pop-item cam-btn" data-camera="diag" type="button"><span class="pop-name">The Diag</span></button>
+    <button id="cam-mainStreet" class="pop-item cam-btn" data-camera="mainStreet" type="button"><span class="pop-name">Main Street</span><kbd data-key="Digit9">9</kbd></button>
+    <button id="cam-stateLiberty" class="pop-item cam-btn" data-camera="stateLiberty" type="button"><span class="pop-name">State &amp; Liberty</span><kbd data-key="Digit0">0</kbd></button>
+    <button id="cam-burtonTower" class="pop-item cam-btn" data-camera="burtonTower" type="button"><span class="pop-name">Burton Tower &amp; Ingalls Mall</span></button>
+    <button id="cam-burtonTop" class="pop-item cam-btn" data-camera="burtonTop" type="button"><span class="pop-name">Atop Burton Tower</span></button>
+    <button id="cam-bigHouse" class="pop-item cam-btn" data-camera="bigHouse" type="button"><span class="pop-name">The Big House</span></button>
+    <button id="cam-arbRiver" class="pop-item cam-btn" data-camera="arbRiver" type="button"><span class="pop-name">Arb &amp; Huron River</span></button>
+    <button id="cam-drone" class="pop-item cam-btn" data-camera="drone" type="button"><span class="pop-name">Auto-Director Aerial</span></button>
+  </div>
+
+  <!-- Full-Screen Interactive Ann Arbor Street Map ([M]) -->
+  <section id="fullmap-modal" class="fullmap-modal hidden" role="dialog" aria-modal="true" aria-label="Full Ann Arbor Interactive Street Map">
+    <div id="fullmap-canvas-wrap" class="fullmap-canvas-wrap">
+      <canvas id="fullmap-canvas"></canvas>
+    </div>
+
+    <div class="fullmap-header">
+      <div class="panel fullmap-title">
+        <img class="mta-bullet app-logo" src="img/app-icon.png" alt="" aria-hidden="true">
+        <div>
+          <h2>Ann Arbor Street Atlas</h2>
+          <p id="fullmap-player-info" class="fullmap-subtitle"></p>
+        </div>
+      </div>
+      <label class="panel fullmap-search-wrap">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="fullmap-search" class="fullmap-search" type="text" placeholder="Search streets &amp; landmarks — Main St, State St, Liberty…" aria-label="Search street or landmark" autocomplete="off" spellcheck="false" />
+      </label>
+      <button id="close-fullmap-btn" class="panel tool-btn fullmap-close" type="button" title="Close map [M / Esc]">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span class="tool-label">Close</span><kbd data-key="Escape" data-pad="B">Esc</kbd>
+      </button>
+    </div>
+
+    <div class="map-controls">
+      <div class="panel map-compass" title="True north is straight up">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <g id="map-compass-needle">
+            <path d="M22 9.5 25.6 22h-7.2z" fill="#f05a4f"/>
+            <path d="M22 34.5 25.6 22h-7.2z" fill="rgba(255,255,255,0.72)"/>
+            <text x="22" y="8" text-anchor="middle">N</text>
+          </g>
+        </svg>
+      </div>
+      <div class="panel map-zoom">
+        <button id="map-zoom-in" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button id="map-zoom-out" class="icon-btn" type="button" title="Zoom out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+      </div>
+      <div class="panel map-zoom">
+        <button id="map-center-player" class="icon-btn" type="button" title="Street view around you" aria-label="Center on player"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
+        <button id="map-view-all" class="icon-btn" type="button" title="All of Ann Arbor" aria-label="Fit all of Ann Arbor"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+      </div>
+    </div>
+
+    <div class="fullmap-footer">
+      <div class="panel fullmap-status">
+        <span id="fullmap-hover-info">Click to teleport · Right-click to set a route · Drag to pan · Scroll to zoom</span>
+      </div>
+      <button id="map-clear-route" class="panel tool-btn map-clear-route hidden" type="button" title="Clear the GPS route">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg><span>Clear route</span>
+      </button>
+    </div>
+
+    <div class="panel fullmap-legend">
+      <span class="legend-item"><span class="legend-swatch player-swatch"></span>You</span>
+      <span class="legend-item"><span class="legend-swatch landmark-swatch"></span>Landmark</span>
+      <span class="legend-item"><span class="legend-swatch gps-swatch"></span>GPS route</span>
+      <span class="legend-item"><span class="legend-swatch bridge-swatch"></span>Freeway</span>
+      <span id="fullmap-counts" class="legend-counts"></span>
+    </div>
+  </section>
+
+</body>
+</html>

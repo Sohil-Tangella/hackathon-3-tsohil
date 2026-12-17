@@ -1,0 +1,480 @@
+/* Landmark discovery */
+#landmark-panel {
+  position: fixed;
+  top: calc(var(--edge) + var(--bar-h) + 12px);
+  right: var(--edge);
+  z-index: 30;
+  width: min(360px, calc(100vw - 2 * var(--edge)));
+  max-height: min(520px, calc(100vh - var(--bar-h) - 2 * var(--edge) - 100px));
+  padding: 16px;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--grain), var(--glass-strong);
+}
+
+#landmark-panel.open {
+  display: flex;
+  animation: rise-in 0.25s var(--ease-out) both;
+}
+
+.landmark-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.landmark-panel-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.landmark-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+#landmark-counter {
+  color: var(--taxi);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.landmark-progress-track {
+  flex: none;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--divider);
+  overflow: hidden;
+}
+
+#landmark-progress {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--taxi);
+  transition: width 0.3s ease;
+}
+
+.landmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.landmark-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-ctl);
+  background: var(--hover);
+}
+
+.landmark-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--divider);
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.landmark-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.landmark-item-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.landmark-item-district {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.landmark-item-status {
+  flex: none;
+  font-size: 10px;
+  color: var(--text-2);
+}
+
+.landmark-item.discovered .landmark-item-icon {
+  background: var(--ok);
+  color: var(--taxi-ink);
+}
+
+.landmark-item.discovered .landmark-item-status {
+  color: var(--ok);
+}
+
+#landmark-notification {
+  position: fixed;
+  top: calc(var(--edge) + var(--bar-h) + 12px);
+  left: 50%;
+  z-index: 35;
+  width: min(320px, calc(100vw - 2 * var(--edge)));
+  padding: 16px;
+  text-align: center;
+  background: var(--grain), var(--glass-strong);
+  border-top: 3px solid var(--taxi);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -8px);
+  transition: opacity 0.25s ease, transform 0.25s ease,
+              visibility 0.25s;
+}
+
+#landmark-notification.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.landmark-notification-heading {
+  color: var(--taxi);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.landmark-notification-name {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.landmark-notification-detail {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.landmark-notification-count {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--ok);
+}
+
+html.mac-window #landmark-panel,
+html.mac-window #landmark-notification {
+  top: calc(58px + var(--bar-h) + 12px);
+}
+
+body.hud-minimized #landmark-panel,
+body.hud-minimized #landmark-notification {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  #landmark-panel,
+  #landmark-notification {
+    top: calc(var(--edge) + 110px);
+  }
+
+  html.mac-window #landmark-panel,
+  html.mac-window #landmark-notification {
+    top: 168px;
+  }
+
+  #landmark-panel {
+    max-height: max(100px, calc(100vh - 260px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #landmark-panel.open {
+    animation: none;
+  }
+
+  #landmark-progress,
+  #landmark-notification {
+    transition: none;
+  }
+}
+
+/* GPS Navigation */
+#gps-panel {
+  position: fixed;
+  top: calc(var(--edge) + var(--bar-h) + 12px);
+  right: var(--edge);
+  width: min(340px, calc(100vw - 2 * var(--edge)));
+  z-index: 31;
+  padding: 16px;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--glass-strong);
+}
+
+#gps-panel.open {
+  display: flex;
+}
+
+.gps-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gps-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+#gps-panel label {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+#gps-destination {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: #20252c;
+  color: white;
+  font-size: 13px;
+}
+
+.gps-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.gps-actions button {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#gps-start {
+  flex: 1;
+  background: var(--taxi);
+  color: var(--taxi-ink);
+}
+
+#gps-cancel {
+  background: transparent;
+  color: var(--text);
+}
+
+.gps-information {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+  font-size: 12px;
+}
+
+#gps-distance {
+  font-size: 20px;
+  color: var(--taxi);
+}
+
+#gps-status {
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+#gps-toggle.gps-active {
+  color: var(--taxi);
+}
+
+html.mac-window #gps-panel {
+  top: calc(58px + var(--bar-h) + 12px);
+}
+
+body.hud-minimized #gps-panel {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  #gps-panel {
+    top: calc(var(--edge) + 110px);
+  }
+
+  html.mac-window #gps-panel {
+    top: 168px;
+  }
+}
+
+
+/* Checkpoint Racing */
+#race-panel {
+  position: fixed;
+  top: calc(var(--edge) + var(--bar-h) + 12px);
+  right: var(--edge);
+  width: min(360px, calc(100vw - 2 * var(--edge)));
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  z-index: 32;
+  padding: 16px;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--glass-strong);
+}
+
+#race-panel.open {
+  display: flex;
+}
+
+.race-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.race-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+#race-panel label {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+#race-course {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: #20252c;
+  color: white;
+  font-size: 13px;
+}
+
+.race-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.race-actions button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#race-start {
+  background: var(--taxi);
+  color: var(--taxi-ink);
+}
+
+.race-statistics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.race-statistics > div,
+.race-next {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+}
+
+.race-statistics span,
+.race-next span {
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.race-statistics strong {
+  color: var(--taxi);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-next strong {
+  font-size: 14px;
+}
+
+#race-status {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+#race-hud {
+  position: fixed;
+  top: calc(var(--edge) + var(--bar-h) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 85vw;
+  z-index: 36;
+  padding: 12px 20px;
+  background: var(--glass-strong);
+  border-bottom: 3px solid var(--taxi);
+  color: var(--taxi);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  display: none;
+}
+
+#race-hud.visible {
+  display: block;
+}
+
+#race-toggle.race-active {
+  color: var(--taxi);
+}
+
+html.mac-window #race-panel,
+html.mac-window #race-hud {
+  top: calc(58px + var(--bar-h) + 12px);
+}
+
+body.hud-minimized #race-panel,
+body.hud-minimized #race-hud {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  #race-panel {
+    top: calc(var(--edge) + 110px);
+    max-height: calc(100vh - 260px);
+  }
+
+  #race-hud {
+    font-size: 12px;
+  }
+
+  html.mac-window #race-panel {
+    top: 168px;
+  }
+}
